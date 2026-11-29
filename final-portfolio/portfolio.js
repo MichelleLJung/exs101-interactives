@@ -32,7 +32,7 @@ const checkLabels = [
   "Each discipline I answered names a listed activity I participated in, explains a specific firsthand detail, and uses it to justify an action.",
   "My conclusion connects at least three disciplines, explains an evidence-informed decision, and names a next step.",
   "I used the preview to check that my sections and evidence are readable.",
-  "I explained how I used specific instructor feedback on each selected activity where I received it."
+  "I responded to specific instructor feedback on each selected activity where I received it."
 ];
 
 const $ = id => document.getElementById(id);
@@ -306,8 +306,8 @@ function evidence(parent,section) {
 function renderDiscipline(parent,s) {
   const entry = state.entries[s.id];
   const choice = s.options.includes(entry.choice) ? course.choices[entry.choice] : null;
-  node("p","Both reflection answers will use a specific result, observation, or exchange from your own work in this activity.",parent,{class:"hint",id:"reflection-activity-hint"});
-  const picker = select(parent,"assignment","Choose an activity you completed to use in your reflection",[["","Select an activity"],["none","I did not complete any listed activity"],...s.options.map(key=>[key,assignmentTitle(key)])],entry.choice || (entry.noWork?"none":""),value=>{
+  node("p","Use a specific result, observation, or exchange from your own work in this activity. If you did none of the listed activities, choose the last option to skip this section.",parent,{class:"hint",id:"reflection-activity-hint"});
+  const picker = select(parent,"assignment","Choose an activity you completed to use in your reflection",[["","Select an activity"],...s.options.map(key=>[key,assignmentTitle(key)]),["none","I did not complete any listed activity — skip this section"]],entry.choice || (entry.noWork?"none":""),value=>{
     if (entry.choice && entry.choice!==value && (entry.images.length || has(entry.excerpt) || has(entry.link) || entry.linkIssue || has(entry.feedback))) {
       if (!confirm("Changing activities clears the evidence, Canvas link, and feedback reflection for this section. Your explanations stay in your draft. Review them so they match the activity you select.")) { picker.value=entry.choice;return; }
       if (state.entries.anatomy.reuse?.startsWith(s.id+"/")) state.entries.anatomy.reuse="";
@@ -321,10 +321,13 @@ function renderDiscipline(parent,s) {
   });
   picker.setAttribute("aria-describedby","reflection-activity-hint");
   if (!choice) {
-    node("p","Choose a listed activity you actually completed to answer this section. If you did none of the listed activities, leave this section blank.",parent,{class:"notice"});
+    if (entry.noWork) {
+      node("p","You’ve skipped this section. You can move on without entering answers or evidence. Your portfolio will show that you did not complete a listed activity.",parent,{class:"notice",id:"activity-skipped"});
+      picker.setAttribute("aria-describedby","reflection-activity-hint activity-skipped");
+    }
     return;
   }
-  node("p","Base both answers on a specific detail from your own work in the selected activity. If you completed it but have no eligible evidence, leave evidence blank. Your two responses can still earn up to 10 of 15 points.",parent,{class:"hint"});
+  node("p","Base both answers on a specific detail from your own work in the selected activity. If you completed it but have no eligible evidence, leave evidence blank. You can still earn up to 10 of 15 points for conceptual understanding and professional application.",parent,{class:"hint"});
   if (choice.inClass) {
     node("p","Use an excerpt from your group’s actual client exchange or class notes for evidence. This activity had no Canvas submission link.",parent,{class:"hint"});
   } else {
@@ -341,9 +344,11 @@ function renderDiscipline(parent,s) {
   references(parent,choice.refs);
   field(parent,"What happened, and what concept helps explain it?",choice.concept,entry.concept,v=>{entry.concept=v;});
   field(parent,"What would you do in this role, and why?",geometryPrompt(choice.apply)+" Connect your decision to the specific detail from this activity.",entry.apply,v=>{entry.apply=v;});
-  field(parent,"How did you use instructor feedback?",
-    "If you received a specific comment or rubric note on this activity, summarize one point in your own words. In one or two sentences, explain what it clarified or confirmed, or what you’d do differently next time. Leave this blank if you received no specific feedback.",
+  field(parent,"How would you use instructor feedback?",
+    "If you received a specific comment or rubric note, respond to one point in one or two sentences. What does it help you understand, and what would you keep doing or change on a similar task? Leave this blank if you received no specific feedback. You don’t need to revise or resubmit the original work.",
     entry.feedback,v=>{entry.feedback=v;}).rows=3;
+  guide(parent,"Need a starting point for your feedback response?",
+    "Try: My instructor pointed out ___. On a similar task, I would keep doing or change ___ because ___.");
   guide(parent,"Need help connecting this to a role?",
     "Pick one person and one situation. Try: In this setting, I would ___ because ___. Name a specific action you’d take and connect it to your reasoning.");
 }
@@ -353,7 +358,9 @@ function renderReview(parent) {
   node("legend","Final self-review",box);
   node("p","Use these checks to review your work. You can preview and export with unchecked items or missing evidence.",box,{class:"hint"});
   checkLabels.forEach((label,i)=>checkbox(box,label,state.checks[i],v=>{state.checks[i]=v;}));
-  const incomplete = sections.slice(0,7).filter(s=>sectionStatus(s)!=="Complete");
+  const skipped = sections.slice(0,7).filter(s=>s.options && state.entries[s.id].noWork && !state.entries[s.id].choice);
+  const incomplete = sections.slice(0,7).filter(s=>sectionStatus(s)!=="Complete" && !skipped.includes(s));
+  if (skipped.length) node("p","Skipped sections will appear in the portfolio without responses: "+skipped.map(s=>s.title).join(", ")+".",parent,{class:"hint"});
   if (incomplete.length) node("p",incomplete.map(s=>s.title+" ("+sectionStatus(s).toLowerCase()+")").join(" · ")+". You can still export your portfolio.",parent,{class:"notice"});
   const actions = node("div",null,parent,{class:"actions"});
   button(actions,"Preview portfolio",()=>{
@@ -451,7 +458,7 @@ function buildDocument(target) {
       }
       answer(part,"Conceptual understanding",entry.concept);
       answer(part,"Professional application",entry.apply);
-      if (has(entry.feedback)) answer(part,"How I used instructor feedback",entry.feedback);
+      if (has(entry.feedback)) answer(part,"My response to instructor feedback",entry.feedback);
     } else {
       for (const [key,label] of s.fields) answer(part,label,entry[key]);
       if (s.id==="anatomy") {
