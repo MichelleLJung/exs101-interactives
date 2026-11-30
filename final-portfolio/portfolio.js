@@ -2,42 +2,41 @@
 
 const coachURL = ""; // Set to the verified HTTPS share link when a coach is available.
 const sections = [
-  {id:"journey", title:"My Career Journey", points:10, fields:[
-    ["start","Where I started","Revisit your Career & Pathway Baseline. What interested you, and what did you expect or understand about that path then?"],
-    ["now","Where I am now","What role or setting are you considering now? If your direction stayed the same, explain what EXS101 confirmed for you."],
-    ["influence","What influenced my perspective","Name a specific EXS101 experience or concept and explain how it influenced your thinking."]
-  ]},
-  {id:"anatomy", title:"Functional Anatomy", points:10, fields:[
-    ["phase","Movement and phase","Name one movement and describe the part you’ll analyze in one sentence. For example: lowering into a squat, pushing away from the floor in a push-up, or rising from a chair."],
-    ["anatomy","Joints, actions, and muscles","Use one bullet per main joint if helpful: joint → joint action → muscle or muscle group → concentric, eccentric, or isometric action and why that term fits. Use the terms that apply to your phase."],
-    ["apply","Professional application","Who would you work with and what would this analysis change about a cue, observation, or decision?"]
-  ]},
+  {id:"journey", title:"Start here", fields:[]},
   {id:"phys",title:"Exercise Physiology",points:15,options:["vo2","fitness"]},
   {id:"bio",title:"Biomechanics",points:15,options:["torque","output"]},
   {id:"motor",title:"Motor Behavior",points:15,options:["proprioception","feedback","reaction"]},
   {id:"psych",title:"Exercise Psychology",points:15,options:["motivation","client"]},
-  {id:"together",title:"Bringing It All Together",points:20,fields:[
-    ["integration","Interdisciplinary integration","Stay with one person and one professional situation. Explain how at least three EXS101 disciplines inform the same decision or plan."],
-    ["ebp","Evidence-based practice","Name one decision in your chosen role. Why would evidence matter, what credible information would you look for, and how would the person’s needs and preferences influence your decision? Describe what you’d look for. A literature search and citations are unnecessary."],
-    ["next","Next steps","Name one educational or professional action you can take and explain what you learned in EXS101 that prompted it."]
+  {id:"together",title:"Bringing It All Together",points:15,fields:[
+    ["integration","Interdisciplinary integration","Choose one decision in your career or setting. Start with a specific observation from work you actually completed in EXS101. Show how at least three disciplines inform that same decision. Which observation would change your first response, and why?"],
+    ["ebp","Evidence-based practice","Use that same decision, or one grounded in another specific EXS101 experience. Explain why evidence matters, what credible information you’d look for, and how the person’s needs or preferences would shape your choice. What finding would make you reconsider? A literature search and citations are unnecessary."]
+  ]},
+  {id:"career",title:"Career Direction and Next Steps",points:25,fields:[
+    ["start","Where I started","Revisit your Career & Pathway Baseline. What path interested you, and what did you expect the day-to-day work to involve?"],
+    ["now","Where I am now","Are you still interested, less interested, or still exploring? Use two specific EXS101 experiences to explain what you changed, confirmed, or still need to find out. Name what you did or noticed and how it shaped your thinking. You can refer to work already in this portfolio."],
+    ["next","My next step","Name one concrete action you can take to pursue or evaluate this path. Explain how your research or one of those course experiences prompted it."]
   ]},
   {id:"review",title:"Review and export"}
 ];
-const anatomyRefs = ["functional-anatomy-joint-actions-reference","functional-anatomy-muscles-and-movement-reference"];
+const careerSources = [
+  {id:"roleSource", title:"One job responsibility", hint:"Find the exact line in a job posting or professional career profile that describes what someone in this role does.", connection:"Which specific EXS101 experience helped you understand what this responsibility involves? Explain the connection."},
+  {id:"entrySource", title:"One entry requirement", hint:"Find the exact line from an employer, educational program, or credentialing organization that lists a requirement. In your explanation, identify who sets it.", connection:"What does this requirement mean for your own path? What would you need to do or verify?"}
+];
+const portfolioSections = sections.filter(s=>s.id!=="review");
+const versionOneOrder = ["journey","anatomy","phys","bio","motor","psych","together","review"];
 const sectionNames = {"15373":"15373 · MW 9:00 AM","15374":"15374 · MW noon","15378":"15378 · TTh 1:30 PM"};
 const checkLabels = [
-  "My career reflection describes my starting point, current direction, and one specific influence.",
-  "My anatomy section identifies a movement phase, explains joint and muscle actions with the appropriate terminology, and connects the analysis to a professional decision.",
+  "My career reflection includes my starting point, two linked sources, two specific EXS101 experiences, and a next step.",
   "Each available evidence item is readable, tied to my original Canvas work, and free of private details. I described what each image shows.",
   "Each discipline I answered names a listed activity I participated in, explains a specific firsthand detail, and uses it to justify an action.",
-  "My conclusion connects at least three disciplines, explains an evidence-informed decision, and names a next step.",
+  "My integration connects at least three disciplines to one decision grounded in my EXS101 work, and I explain what evidence could change my mind.",
   "I used the preview to check that my sections and evidence are readable.",
   "I responded to specific instructor feedback on each selected activity where I received it."
 ];
 
 const $ = id => document.getElementById(id);
 const has = value => typeof value === "string" && value.trim() !== "";
-const draft = () => ({version:1, name:"", section:"", focus:"", exploring:false, active:0, checks:[], entries:Object.fromEntries(sections.slice(0,7).map(s=>[s.id,{images:[]}]))});
+const draft = () => ({version:2, name:"", section:"", focus:"", exploring:false, active:0, checks:[], entries:Object.fromEntries([...portfolioSections,...careerSources].map(s=>[s.id,{images:[]}]))});
 let state = draft();
 let database;
 let timer;
@@ -115,14 +114,11 @@ function assignmentTitle(key) {
   return key === "vo2" ? "VO₂max and Wingate Lab" : "Fitness Physiological Assessment Lab";
 }
 
-function reused() {
-  const {reuse} = state.entries.anatomy;
-  if (!reuse) return null;
-  const [section,id] = reuse.split("/");
-  const source = state.entries[section];
-  if (!source?.choice) return null;
-  if (id==="text-excerpt" && has(source.excerpt)) return {excerpt:source.excerpt};
-  return source.images.find(image=>image.id===id) || null;
+function sourceURL(value) {
+  try {
+    const url = new URL(value);
+    return ["https:","http:"].includes(url.protocol) && !url.username && !url.password ? url.href : "";
+  } catch { return ""; }
 }
 
 function sectionStatus(s) {
@@ -136,6 +132,10 @@ function sectionStatus(s) {
     return usableLinkOrNote && entry.images.every(image=>has(image.caption)&&has(image.description)) && has(entry.concept) && has(entry.apply) ? "Complete" : "Incomplete";
   }
   if (!s.fields) return state.checks.filter(Boolean).length === checkLabels.length ? "Complete" : "Incomplete";
+  if (s.id==="career" && !careerSources.every(({id})=>{
+    const source=state.entries[id];
+    return sourceURL(source.url) && has(source.connection) && (has(source.excerpt) || source.images.some(image=>has(image.description)));
+  })) return "Incomplete";
   const identity = s.id !== "journey" || has(state.name) && state.section && (state.exploring || has(state.focus));
   return identity && s.fields.every(([key])=>has(entry[key])) ? "Complete" : "Incomplete";
 }
@@ -251,22 +251,12 @@ function guide(parent, label, help) {
 function evidence(parent,section) {
   const entry = state.entries[section.id];
   const box = node("fieldset",null,parent,{class:"evidence",id:"evidence-"+section.id});
-  node("legend",section.id==="anatomy" ? "Optional evidence" : "Evidence from your activity",box);
+  node("legend","Evidence from your activity",box);
   node("p","One item is enough. Remove other people’s names, grades, account details, and unrelated private information.",box,{class:"hint"});
   if (section.options) field(box,"Paste a short text excerpt (optional)",
     course.choices[entry.choice].inClass ? "Paste a short excerpt from your group’s actual exchange or class notes. Include enough context to identify the moment." : "Use this in place of an image. Copy a few lines from your original submission, such as two labeled values with units or a short observation.",
     entry.excerpt,v=>{entry.excerpt=v;}).maxLength=1500;
   node("p","For an image, use a cropped screenshot or photo in PNG, JPEG, or WebP. Keep the labels, units, or movement detail you discuss in view.",box,{class:"hint"});
-  if (section.id === "anatomy") {
-    const items = sections.filter(s=>s.options).flatMap(s=>{
-      const source = state.entries[s.id];
-      if (!source.choice) return [];
-      const choices = source.images.map((im,i)=>[s.id+"/"+im.id,s.title+" · "+(im.caption.trim()||`Evidence ${i+1}`)]);
-      if (has(source.excerpt)) choices.unshift([s.id+"/text-excerpt",s.title+" · Text excerpt"]);
-      return choices;
-    });
-    if (items.length) select(box,"reuse","Reuse evidence from a discipline",[["","No reused evidence"],...items],entry.reuse,value=>{entry.reuse=value;});
-  }
   const message = node("p",null,box,{role:"status",class:"hint"});
   if (entry.images.length<MAX_IMAGES) {
     node("label","Add evidence image",box,{for:"image-upload"});
@@ -295,12 +285,44 @@ function evidence(parent,section) {
     description.maxLength=600;
     button(box,"Remove evidence "+(i+1),()=>{
       entry.images.splice(i,1);
-      if (state.entries.anatomy.reuse===section.id+"/"+image.id) state.entries.anatomy.reuse="";
       save();
       render();
       $("editor").focus();
     });
   }
+}
+
+function renderCareerSource(parent,{id,title,hint,connection}) {
+  const entry=state.entries[id];
+  const box=node("fieldset",null,parent,{class:"evidence",id});
+  node("legend",title,box);
+  node("p",hint,box,{class:"hint"});
+  field(box,"Direct web link","Paste the link to the page where you found this information.",entry.url,v=>{entry.url=v;},"url");
+  field(box,"Exact excerpt (or add a screenshot below)","Copy only the relevant words from the source.",entry.excerpt,v=>{entry.excerpt=v;}).rows=2;
+  const image=entry.images[0];
+  if (image) {
+    const preview=node("img",null,box,{src:image.data,alt:image.description||"Screenshot of career source"});
+    field(box,"What the screenshot shows","Describe the exact detail you want the reader to notice.",image.description,v=>{image.description=v;preview.alt=v||"Screenshot of career source";}).rows=2;
+    button(box,"Remove screenshot",()=>{entry.images=[];save();render();$(id+"-upload").focus();});
+  } else {
+    node("label","Add cropped screenshot",box,{for:id+"-upload"});
+    const input=node("input",null,box,{id:id+"-upload",type:"file",accept:"image/png,image/jpeg,image/webp"});
+    const message=node("p",null,box,{role:"status",class:"hint"});
+    input.addEventListener("change",async()=>{
+      if (!input.files[0]) return;
+      input.disabled=true;
+      try {
+        const screenshot=await asImage(input.files[0]);
+        if (state.entries[id]!==entry) return;
+        entry.images=[screenshot];
+        save();
+        renderStatus();
+        if (box.isConnected) {render();$(id).querySelector("button").focus();}
+      } catch(error) {message.textContent=error.message || "Could not read the image.";}
+      finally {input.disabled=false;input.value="";}
+    });
+  }
+  field(box,"My connection to this finding",connection,entry.connection,v=>{entry.connection=v;}).rows=3;
 }
 
 function renderDiscipline(parent,s) {
@@ -310,7 +332,6 @@ function renderDiscipline(parent,s) {
   const picker = select(parent,"assignment","Choose an activity you completed to use in your reflection",[["","Select an activity"],...s.options.map(key=>[key,assignmentTitle(key)]),["none","I did not complete any listed activity — skip this section"]],entry.choice || (entry.noWork?"none":""),value=>{
     if (entry.choice && entry.choice!==value && (entry.images.length || has(entry.excerpt) || has(entry.link) || entry.linkIssue || has(entry.feedback))) {
       if (!confirm("Changing activities clears the evidence, Canvas link, and feedback reflection for this section. Your explanations stay in your draft. Review them so they match the activity you select.")) { picker.value=entry.choice;return; }
-      if (state.entries.anatomy.reuse?.startsWith(s.id+"/")) state.entries.anatomy.reuse="";
       entry.images=[]; entry.excerpt=""; entry.link=""; entry.linkIssue=false; entry.feedback="";
     }
     entry.noWork=value==="none";
@@ -342,7 +363,7 @@ function renderDiscipline(parent,s) {
   }
   evidence(parent,s);
   references(parent,choice.refs);
-  field(parent,"What happened, and what concept helps explain it?",choice.concept,entry.concept,v=>{entry.concept=v;});
+  field(parent,"What happened, and what concept helps explain it?",choice.concept+" Briefly explain what this detail changed or confirmed about your understanding.",entry.concept,v=>{entry.concept=v;});
   field(parent,"What would you do in this role, and why?",geometryPrompt(choice.apply)+" Connect your decision to the specific detail from this activity.",entry.apply,v=>{entry.apply=v;});
   field(parent,"How would you use instructor feedback?",
     "If you received a specific comment or rubric note, respond to one point in one or two sentences. What does it help you understand, and what would you keep doing or change on a similar task? Leave this blank if you received no specific feedback. You don’t need to revise or resubmit the original work.",
@@ -358,8 +379,8 @@ function renderReview(parent) {
   node("legend","Final self-review",box);
   node("p","Use these checks to review your work. You can preview and export with unchecked items or missing evidence.",box,{class:"hint"});
   checkLabels.forEach((label,i)=>checkbox(box,label,state.checks[i],v=>{state.checks[i]=v;}));
-  const skipped = sections.slice(0,7).filter(s=>s.options && state.entries[s.id].noWork && !state.entries[s.id].choice);
-  const incomplete = sections.slice(0,7).filter(s=>sectionStatus(s)!=="Complete" && !skipped.includes(s));
+  const skipped = portfolioSections.filter(s=>s.options && state.entries[s.id].noWork && !state.entries[s.id].choice);
+  const incomplete = portfolioSections.filter(s=>sectionStatus(s)!=="Complete" && !skipped.includes(s));
   if (skipped.length) node("p","Skipped sections will appear in the portfolio without responses: "+skipped.map(s=>s.title).join(", ")+".",parent,{class:"hint"});
   if (incomplete.length) node("p",incomplete.map(s=>s.title+" ("+sectionStatus(s).toLowerCase()+")").join(" · ")+". You can still export your portfolio.",parent,{class:"notice"});
   const actions = node("div",null,parent,{class:"actions"});
@@ -396,12 +417,11 @@ function render() {
     if (coachURL) node("a","Open the optional Professional Reasoning Coach",coaching,{href:coachURL,target:"_blank",rel:"noopener noreferrer"});
     if (coachURL) node("p","Use a de-identified summary. Keep private Canvas links and evidence in your portfolio.",coaching);
   }
-  if (s.id === "anatomy") references(parent,anatomyRefs);
-  if (s.fields) for (const [key,label,hint] of s.fields) field(parent,key==="apply"?label+" · "+focus():label,hint,entry[key],v=>{entry[key]=v;});
-  if (s.id === "anatomy") {
-    guide(parent,"Joint action vs. muscle action",
-      "Joint action describes how a joint moves. Muscle action describes whether an active muscle shortens (concentric), lengthens under tension (eccentric), or holds without appreciable change in length (isometric). Explain how the muscle produces or controls the motion in your phase.");
-    evidence(parent,s);
+  if (s.fields) for (const [key,label,hint] of s.fields) {
+    field(parent,label,hint,entry[key],v=>{entry[key]=v;});
+    if (s.id==="career" && key==="start") {
+      for (const source of careerSources) renderCareerSource(parent,source);
+    }
   }
   if (s.id === "together") guide(parent,"Check whether your disciplines work together",
     "Ask: If I changed what I learned from the first discipline, would it change what I do with the others? Explain that connection in your situation.");
@@ -432,7 +452,7 @@ function buildDocument(target) {
     node("h3",label,parent);
     node("p",has(value)?value.trim():"Response missing.",parent);
   }
-  for (const s of sections.slice(0,7)) {
+  for (const s of portfolioSections.filter(s=>s.id!=="journey")) {
     const part = node("section",null,target);
     node("h2",s.title,part);
     const entry = state.entries[s.id];
@@ -460,28 +480,38 @@ function buildDocument(target) {
       answer(part,"Professional application",entry.apply);
       if (has(entry.feedback)) answer(part,"My response to instructor feedback",entry.feedback);
     } else {
-      for (const [key,label] of s.fields) answer(part,label,entry[key]);
-      if (s.id==="anatomy") {
-        const image = reused();
-        if (image?.excerpt) {
-          node("h3","Reused evidence excerpt",part);
-          node("p",image.excerpt.trim(),part);
-        } else if (image) figure(part,image);
-        for (const item of entry.images) figure(part,item);
+      for (const [key,label] of s.fields) {
+        answer(part,label,entry[key]);
+        if (s.id!=="career" || key!=="start") continue;
+        for (const {id,title} of careerSources) {
+          const source=state.entries[id];
+          node("h3",title,part);
+          const link=sourceURL(source.url);
+          if (link) node("a","Open source: "+title,part,{href:link,rel:"noopener noreferrer"});
+          else node("p","Source link missing.",part);
+          if (has(source.excerpt)) node("blockquote",source.excerpt,part);
+          for (const image of source.images) figure(part,image);
+          if (!has(source.excerpt) && !source.images.length) node("p","Evidence missing.",part);
+          answer(part,"What this means for my career exploration",source.connection);
+        }
       }
     }
   }
 }
 
 function validateBackup(raw) {
-  if (raw?.version !== 1 || !raw.entries || typeof raw.entries!=="object") throw Error("This is not a supported EXS101 portfolio backup.");
+  if (![1,2].includes(raw?.version) || !raw.entries || typeof raw.entries!=="object") throw Error("This is not a supported EXS101 portfolio backup.");
   const next = draft();
   const str = value => typeof value==="string" ? value : "";
   next.name=str(raw.name); next.focus=str(raw.focus); next.exploring=raw.exploring===true;
   if (Object.hasOwn(course.sections,raw.section)) next.section=raw.section;
-  if (Number.isInteger(raw.active)&&sections[raw.active]) next.active=raw.active;
-  next.checks=checkLabels.map((_,i)=>raw.checks?.[i]===true);
-  for (const s of sections.slice(0,7)) {
+  if (Number.isInteger(raw.active)) {
+    const previous = raw.version===1 ? versionOneOrder[raw.active] : sections[raw.active]?.id;
+    const index = sections.findIndex(s=>s.id===previous);
+    if (index>=0) next.active=index;
+  }
+  if (raw.version===2) next.checks=checkLabels.map((_,i)=>raw.checks?.[i]===true);
+  for (const s of [...portfolioSections,...careerSources]) {
     const item = raw.entries[s.id] || {}, entry = next.entries[s.id];
     if (Array.isArray(item.images)) {
       if (item.images.length>MAX_IMAGES) throw Error("This backup exceeds the image limit.");
@@ -490,11 +520,17 @@ function validateBackup(raw) {
         return {id:image.id,data:image.data,caption:str(image.caption),description:str(image.description)};
       });
     }
-    for (const [key] of s.fields||[["link"],["concept"],["apply"],["excerpt"],["feedback"]]) entry[key]=str(item[key]);
+    const keys = s.fields?.map(([key])=>key) ?? (s.options ? ["link","concept","apply","excerpt","feedback"] : ["url","excerpt","connection"]);
+    for (const key of keys) entry[key]=str(item[key]);
     if (s.options?.includes(item.choice)) entry.choice=item.choice;
     entry.noWork=item.noWork===true;
     entry.linkIssue=item.linkIssue===true;
-    if (s.id==="anatomy" && /^(phys|bio|motor|psych)\/[a-z0-9-]{1,80}$/i.test(item.reuse||"")) entry.reuse=item.reuse;
+  }
+  if (raw.version===1) {
+    const journey = raw.entries.journey || {};
+    next.entries.career.start=str(journey.start);
+    next.entries.career.now=[str(journey.now),str(journey.influence)].filter(has).join("\n\n");
+    next.entries.career.next=str(raw.entries.together?.next);
   }
   return next;
 }
