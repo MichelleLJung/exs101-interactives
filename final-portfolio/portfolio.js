@@ -254,7 +254,7 @@ function evidence(parent,section) {
   node("legend","Evidence from your activity",box);
   node("p","One item is enough. Remove other people’s names, grades, account details, and unrelated private information.",box,{class:"hint"});
   if (section.options) field(box,"Paste a short text excerpt (optional)",
-    course.choices[entry.choice].inClass ? "Paste a short excerpt from your group’s actual exchange or class notes. Include enough context to identify the moment." : "Use this in place of an image. Copy a few lines from your original submission, such as two labeled values with units or a short observation.",
+    "Use this in place of an image. Copy a few lines from your original submission, such as two labeled values with units or a short observation.",
     entry.excerpt,v=>{entry.excerpt=v;}).maxLength=1500;
   node("p","For an image, use a cropped screenshot or photo in PNG, JPEG, or WebP. Keep the labels, units, or movement detail you discuss in view.",box,{class:"hint"});
   const message = node("p",null,box,{role:"status",class:"hint"});
@@ -350,7 +350,9 @@ function renderDiscipline(parent,s) {
   }
   node("p","Base both answers on a specific detail from your own work in the selected activity. If you completed it but have no eligible evidence, leave evidence blank. You can still earn up to 10 of 15 points for conceptual understanding and professional application.",parent,{class:"hint"});
   if (choice.inClass) {
-    node("p","Use an excerpt from your group’s actual client exchange or class notes for evidence. This activity had no Canvas submission link.",parent,{class:"hint"});
+    field(parent,"Evidence: Describe your client and your team’s work",
+      "In a few sentences or bullets, describe the fictional client and one goal or barrier they shared. Tell us what your team asked, discussed, or suggested in response. Use a specific detail you remember from class. This written account is your evidence. You can paraphrase. No screenshot or Canvas submission link is needed.",
+      entry.excerpt,v=>{entry.excerpt=v;}).maxLength=1500;
   } else {
     const details = node("details",null,parent,{class:"help"});
     node("summary","How to copy your Canvas link",details);
@@ -360,8 +362,8 @@ function renderDiscipline(parent,s) {
     link.addEventListener("input",validate);
     link.addEventListener("blur",()=>{validate();if (has(link.value)) link.reportValidity();});
     checkbox(node("div",null,parent,{class:"checks"}),"Canvas only shows the assignment page or I couldn’t copy a submission link.",entry.linkIssue,v=>{entry.linkIssue=v;});
+    evidence(parent,s);
   }
-  evidence(parent,s);
   references(parent,choice.refs);
   field(parent,"What happened, and what concept helps explain it?",choice.concept+" Briefly explain what this detail changed or confirmed about your understanding.",entry.concept,v=>{entry.concept=v;});
   field(parent,"What would you do in this role, and why?",geometryPrompt(choice.apply)+" Connect your decision to the specific detail from this activity.",entry.apply,v=>{entry.apply=v;});
@@ -471,7 +473,7 @@ function buildDocument(target) {
       if (!entry.images.length && !has(entry.excerpt)) node("p","Evidence missing.",part,{class:"missing"});
       else {
         if (has(entry.excerpt)) {
-          node("h3","Evidence excerpt",part);
+          node("h3",course.choices[entry.choice].inClass ? "Client and team activity" : "Evidence excerpt",part);
           node("p",entry.excerpt.trim(),part);
         }
         for (const image of entry.images) figure(part,image);

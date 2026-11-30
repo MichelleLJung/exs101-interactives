@@ -107,7 +107,7 @@ const course = {
     },
     "client": {
       "inClass": true,
-      "concept": "Identify the fictional client and your role. What did the client say in response to a question your group asked? Explain what that exchange revealed using one Exercise Psychology concept.",
+      "concept": "Choose one detail from your account of the client or your team’s work. Explain what it revealed about the client using an Exercise Psychology concept.",
       "apply": "What would you ask or do next with that client, and why does the exchange support that choice?",
       "refs": [
         "exercise-psychology-|-motivation-and-self-efficacy",
