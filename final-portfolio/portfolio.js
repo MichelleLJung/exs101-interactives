@@ -93,12 +93,18 @@ function changed() {
 document.addEventListener("visibilitychange",()=>{ if (document.hidden && timer) save(); });
 window.addEventListener("pagehide",()=>{ if (timer) save(); });
 
+const canvasOrigin = "https://learn.maricopa.edu";
+
 function canvasLink(value) {
+  const trimmed = value?.trim() || "";
+  const urlText = trimmed.startsWith("/courses/") ? canvasOrigin+trimmed : trimmed;
+  const normalized = /^learn\.maricopa\.edu\//i.test(urlText) ? "https://"+urlText : urlText;
   try {
-    const url = new URL(value);
-    if (url.origin !== "https://learn.maricopa.edu" || url.username || url.password) return "";
-    if (!/^\/courses\/\d+\/assignments\/\d+(?:\/submissions(?:\/\d+)?)?\/?$/.test(url.pathname)) return "";
-    // Canonical path keeps the link behind Canvas sign-in and drops session or file tokens.
+    const url = new URL(normalized);
+    if (url.origin !== canvasOrigin || url.username || url.password) return "";
+    const coursePath = /^\/courses\/\d+\/(?:assignments\/\d+(?:\/submissions(?:\/\d+)?)?|modules\/items\/\d+|grades(?:\/\d+)?)\/?$/;
+    if (!coursePath.test(url.pathname)) return "";
+    // Export the Canvas page without query parameters or fragments.
     return url.origin + url.pathname;
   } catch { return ""; }
 }
@@ -115,10 +121,30 @@ function assignmentTitle(key) {
 }
 
 function sourceURL(value) {
+  const trimmed = value?.trim() || "";
+  const bareDomain = /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?=[:/?#]|$)/i;
   try {
-    const url = new URL(value);
+    const url = new URL(bareDomain.test(trimmed) ? "https://"+trimmed : trimmed);
     return ["https:","http:"].includes(url.protocol) && !url.username && !url.password ? url.href : "";
   } catch { return ""; }
+}
+
+function linkField(parent,label,hint,value,update,normalize,error) {
+  const input = field(parent,label,hint,value,update,"text");
+  input.inputMode = "url";
+  const message = node("p",null,input.parentElement,{id:input.id+"-error",class:"hint",role:"status"});
+  input.setAttribute("aria-describedby",input.id+"-hint "+message.id);
+  const validate = () => {
+    const invalid = has(input.value) && !normalize(input.value);
+    message.textContent = invalid ? error : "";
+    if (invalid) input.setAttribute("aria-invalid","true");
+    else input.removeAttribute("aria-invalid");
+  };
+  input.addEventListener("blur",validate);
+  input.addEventListener("input",()=>{
+    if (message.textContent) validate();
+  });
+  validate();
 }
 
 function sectionStatus(s) {
@@ -297,7 +323,7 @@ function renderCareerSource(parent,{id,title,hint,connection}) {
   const box=node("fieldset",null,parent,{class:"evidence",id});
   node("legend",title,box);
   node("p",hint,box,{class:"hint"});
-  field(box,"Direct web link","Paste the link to the page where you found this information.",entry.url,v=>{entry.url=v;},"url");
+  linkField(box,"Direct web link","Paste the link to the page where you found this information.",entry.url,v=>{entry.url=v;},sourceURL,"Paste a web address, such as https://example.org/career.");
   field(box,"Exact excerpt (or add a screenshot below)","Copy only the relevant words from the source.",entry.excerpt,v=>{entry.excerpt=v;}).rows=2;
   const image=entry.images[0];
   if (image) {
@@ -356,12 +382,10 @@ function renderDiscipline(parent,s) {
   } else {
     const details = node("details",null,parent,{class:"help"});
     node("summary","How to copy your Canvas link",details);
-    node("p","In Canvas, open Grades and select this assignment. With your submitted work visible, copy the address from your browser. If Canvas only gives you an assignment page, paste that address and check the box below. Keep all work inside Canvas permissions. If you can’t copy the link, check the same box so your instructor can locate the work by name.",details);
-    const link = field(parent,"Original Canvas submission link","Use a Maricopa Canvas assignment or submission page URL.",entry.link,v=>{entry.link=v;},"url");
-    const validate = () => link.setCustomValidity(has(link.value)&&!canvasLink(link.value)?"Use an assignment or submission URL on learn.maricopa.edu.":"");
-    link.addEventListener("input",validate);
-    link.addEventListener("blur",()=>{validate();if (has(link.value)) link.reportValidity();});
-    checkbox(node("div",null,parent,{class:"checks"}),"Canvas only shows the assignment page or I couldn’t copy a submission link.",entry.linkIssue,v=>{entry.linkIssue=v;});
+    node("p","In Canvas, open Grades and select this assignment. With your submitted work visible, copy the address from your browser. If Canvas gives you an assignment, module item, or Grades page instead, you can paste that link. If you can’t copy a usable link, check the box so your instructor can locate your work by assignment name.",details);
+    linkField(parent,"Canvas link for your work","Paste the Maricopa Canvas submission, assignment, module item, or Grades page.",entry.link,v=>{entry.link=v;},canvasLink,
+      "This link could not be recognized. Try the assignment page in your browser, or use the checkbox below and continue.");
+    checkbox(node("div",null,parent,{class:"checks"}),"I can’t provide a direct Canvas submission link.",entry.linkIssue,v=>{entry.linkIssue=v;});
     evidence(parent,s);
   }
   references(parent,choice.refs);
@@ -466,9 +490,9 @@ function buildDocument(target) {
       node("p",assignmentTitle(entry.choice),part,{class:"source"});
       if (!course.choices[entry.choice].inClass) {
         const link = canvasLink(entry.link);
-        if (link) node("a",entry.linkIssue?"Canvas assignment or submission (sign-in required)":"Original Canvas submission (sign-in required)",part,{href:link});
+        if (link) node("a","Open in Canvas (sign-in required)",part,{href:link});
         if (entry.linkIssue) node("p","Direct-link limitation reported. Locate the original work in Canvas using the assignment name.",part);
-        else if (!link) node("p","Canvas link missing.",part);
+        else if (!link) node("p",has(entry.link)?"Canvas link could not be used. Locate the original work by assignment name.":"Canvas link missing.",part);
       }
       if (!entry.images.length && !has(entry.excerpt)) node("p","Evidence missing.",part,{class:"missing"});
       else {
@@ -490,7 +514,7 @@ function buildDocument(target) {
           node("h3",title,part);
           const link=sourceURL(source.url);
           if (link) node("a","Open source: "+title,part,{href:link,rel:"noopener noreferrer"});
-          else node("p","Source link missing.",part);
+          else node("p",has(source.url)?"Source link could not be used.":"Source link missing.",part);
           if (has(source.excerpt)) node("blockquote",source.excerpt,part);
           for (const image of source.images) figure(part,image);
           if (!has(source.excerpt) && !source.images.length) node("p","Evidence missing.",part);
