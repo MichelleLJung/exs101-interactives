@@ -43,3 +43,7 @@
 .setup-figure{margin:12px 0 16px;padding:8px 12px;background:#f7f5fa;border:1px solid #d4cedf}.setup-figure img{display:block;width:100%;max-height:230px;font-family:Arial,sans-serif}.setup-figure figcaption{font-size:.92rem;line-height:1.45;margin-top:4px}@media print{.setup-figure{display:none}}
 
 .setup-figure img{height:auto;max-width:100%;object-fit:contain;margin:0 auto}
+/* Keep saved legacy records readable without horizontal overflow. */
+#legacyText{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto}input[type=file]{max-width:100%}fieldset{min-width:0}.prediction textarea{min-height:60px}#report th:first-child{width:auto}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}@media print{#report section{break-before:auto}}
+
+@media print{#report .report-break{break-before:page}}
